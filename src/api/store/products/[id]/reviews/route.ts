@@ -36,11 +36,18 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
   const { data: reviews, metadata } = await query.graph({
     entity: "review",
+    // Spread queryConfig first so we can override fields and filters if necessary
+    ...req.queryConfig,
+    // Explicitly fallback to all scalar fields if none are provided
+    fields: req.queryConfig?.fields?.length ? req.queryConfig.fields : [
+      "id", "title", "content", "rating", "reviewer_name", "status", 
+      "product_id", "customer_id", "created_at", "updated_at"
+    ],
     filters: {
+      ...(req.queryConfig as any)?.filters,
       product_id: productId,
       status: ReviewStatus.APPROVED,
     },
-    ...req.queryConfig,
   })
 
   return res.status(200).json({

@@ -38,7 +38,7 @@ export const verifyCustomerPurchaseStep = createStep(
     // 2. Fetch customer's orders to verify product purchase
     const { data: orders } = await query.graph({
       entity: "order",
-      fields: ["id", "customer_id", "status", "fulfillment_status", "items.product_id"],
+      fields: ["id", "customer_id", "status", "fulfillment_status", "items.product_id", "items.variant.product_id"],
       filters: {
         customer_id: input.customer_id,
       },
@@ -49,11 +49,14 @@ export const verifyCustomerPurchaseStep = createStep(
       if (order.status === "canceled") {
         return false
       }
-      if (order.fulfillment_status !== "delivered") {
+      if (order.fulfillment_status !== "delivered" && order.status !== "completed") {
         return false
       }
       return order.items?.some(
-        (item: any) => item.product_id === input.product_id
+        (item: any) => {
+          const pid = item.product_id || item.variant?.product_id
+          return pid === input.product_id
+        }
       )
     })
 

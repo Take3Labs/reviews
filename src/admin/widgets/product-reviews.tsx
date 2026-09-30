@@ -114,7 +114,7 @@ const ProductReviewsWidget = ({ data: product }: DetailWidgetProps<HttpTypes.Adm
 }
 
 export const config = defineWidgetConfig({
-  zone: "product.details",
+  zone: "product.details.after",
 })
 
 export default ProductReviewsWidget

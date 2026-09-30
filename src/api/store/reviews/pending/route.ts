@@ -14,18 +14,19 @@ export async function GET(
   // 1. Fetch customer's non-canceled and delivered orders to get all purchased products
   const { data: orders } = await query.graph({
     entity: "order",
-    fields: ["id", "status", "fulfillment_status", "items.product_id"],
+    fields: ["id", "status", "fulfillment_status", "items.product_id", "items.variant.product_id"],
     filters: { customer_id: customerId },
   })
 
   const purchasedProductIds = new Set<string>()
   for (const order of orders || []) {
-    if (order.status === "canceled" || order.fulfillment_status !== "delivered") {
+    if (order.status === "canceled" || (order.fulfillment_status !== "delivered" && order.status !== "completed")) {
       continue
     }
     for (const item of order.items || []) {
-      if (item.product_id) {
-        purchasedProductIds.add(item.product_id)
+      const pid = item.product_id || item.variant?.product_id
+      if (pid) {
+        purchasedProductIds.add(pid)
       }
     }
   }
