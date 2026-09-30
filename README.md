@@ -180,24 +180,44 @@ npx medusa db:migrate
 
 ## Storefront Frontend Integration (Next.js / React)
 
-### 1. Initialize Medusa JS SDK
+While frontend applications can use `@medusajs/js-sdk` to interact with custom store routes, there are a few important nuances for custom non-native routes like the reviews API.
 
-In your storefront codebase (e.g. Next.js App Router):
+### Why Next.js Server Actions Are Required for Custom Plugin Routes
+When integrating custom Medusa backend routes with a Next.js storefront, you often encounter `401 Unauthorized` errors when making client-side requests using the Medusa JS SDK. Here is why:
+
+1. **Missing Publishable API Key**: The Medusa JS SDK automatically injects the `x-publishable-api-key` header for standard out-of-the-box routes. However, for custom plugin routes (e.g., `/store/reviews/pending`), the SDK does not inherently know it needs to attach this key. It must be manually passed in the `headers` object.
+2. **The `httpOnly` JWT Cookie Security**: Medusa handles authentication by setting an `httpOnly` cookie named `_medusa_jwt`. Because it is `httpOnly`, the browser hides it from client-side JavaScript for security reasons (you cannot read it using `document.cookie`).
+3. **Cross-Origin Cookie Limitations**: If your Next.js storefront (`localhost:8000`) and Medusa backend (`localhost:9000`) are running on different origins, standard client-side fetch requests might not automatically include the `httpOnly` cookie due to strict CORS and SameSite cookie policies, especially for non-standard routes.
+4. **The Server Action Solution**: By moving the API calls to Next.js Server Actions (`"use server"`), the fetch request is executed from the Node.js server rather than the user's browser. Node.js can easily read incoming request cookies using `cookies()` from `next/headers`. We can extract the `_medusa_jwt` token securely and explicitly pass it as an `Authorization: Bearer <token>` header alongside the `x-publishable-api-key`. 
+
+This approach completely bypasses browser cookie limitations, correctly authenticating the user and eliminating the `401` error.
+
+### 1. Initializing the Medusa JS SDK (Server Actions Example)
 
 ```typescript
-// lib/medusa.ts
 import Medusa from "@medusajs/js-sdk"
+import { cookies } from "next/headers"
 
 export const sdk = new Medusa({
   baseUrl: process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000",
   publishableKey: process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY,
   auth: {
-    type: "session",
+    type: "jwt",
   },
 })
+
+// Helper to construct headers for custom store routes
+export const getCustomStoreHeaders = () => {
+  const token = cookies().get("_medusa_jwt")?.value
+  
+  return {
+    "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY!,
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  }
+}
 ```
 
-### 2. Fetch Product Reviews
+### 2. Fetch Product Reviews (Server Action)
 
 ```typescript
 // components/reviews/ProductReviewsList.tsx

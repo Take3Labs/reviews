@@ -38,15 +38,18 @@ export const verifyCustomerPurchaseStep = createStep(
     // 2. Fetch customer's orders to verify product purchase
     const { data: orders } = await query.graph({
       entity: "order",
-      fields: ["id", "customer_id", "status", "items.product_id"],
+      fields: ["id", "customer_id", "status", "fulfillment_status", "items.product_id"],
       filters: {
         customer_id: input.customer_id,
       },
     })
 
-    const hasPurchased = orders.some((order: any) => {
+    const hasPurchasedAndDelivered = orders.some((order: any) => {
       // Exclude canceled orders if any
       if (order.status === "canceled") {
+        return false
+      }
+      if (order.fulfillment_status !== "delivered") {
         return false
       }
       return order.items?.some(
@@ -54,10 +57,10 @@ export const verifyCustomerPurchaseStep = createStep(
       )
     })
 
-    if (!hasPurchased) {
+    if (!hasPurchasedAndDelivered) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
-        "Only customers who have purchased this product can review it."
+        "Only customers who have purchased and received this product can review it."
       )
     }
 

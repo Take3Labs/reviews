@@ -11,16 +11,16 @@ export async function GET(
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const customerId = req.auth_context.actor_id
 
-  // 1. Fetch customer's non-canceled orders to get all purchased products
+  // 1. Fetch customer's non-canceled and delivered orders to get all purchased products
   const { data: orders } = await query.graph({
     entity: "order",
-    fields: ["id", "status", "items.product_id"],
+    fields: ["id", "status", "fulfillment_status", "items.product_id"],
     filters: { customer_id: customerId },
   })
 
   const purchasedProductIds = new Set<string>()
   for (const order of orders || []) {
-    if (order.status === "canceled") {
+    if (order.status === "canceled" || order.fulfillment_status !== "delivered") {
       continue
     }
     for (const item of order.items || []) {
