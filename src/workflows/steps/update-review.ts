@@ -26,7 +26,12 @@ export const updateReviewStep = createStep(
       ...(input.content ? { content: input.content } : {}),
     })
 
-    return new StepResponse(updated, prevReview)
+    const result = (Array.isArray(updated) ? updated[0] : updated) as typeof prevReview
+    if (!result.product_id && prevReview.product_id) {
+      result.product_id = prevReview.product_id
+    }
+
+    return new StepResponse(result, prevReview)
   },
   async (prevReview, { container }) => {
     if (!prevReview) {

@@ -1,4 +1,4 @@
-import { createRemoteLinkStep } from "@medusajs/medusa/core-flows"
+import { createRemoteLinkStep, emitEventStep } from "@medusajs/medusa/core-flows"
 import {
   createWorkflow,
   transform,
@@ -68,6 +68,19 @@ export const createReviewWorkflow = createWorkflow(
     )
 
     createRemoteLinkStep(linkData)
+
+    const eventData = transform(
+      { review, input },
+      ({ review, input }) => ({
+        id: review.id,
+        product_id: input.product_id,
+      })
+    )
+
+    emitEventStep({
+      eventName: "review.created",
+      data: eventData,
+    })
 
     return new WorkflowResponse(review)
   }

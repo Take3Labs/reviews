@@ -10,6 +10,7 @@ A product reviews plugin for Medusa v2 with verified purchaser validation, custo
 - **Rating Constraint**: Enforces ratings between 1 and 5 both via database check constraints and API schema validation.
 - **Automatic Reviewer Name**: Defaults / prefills the reviewer's name from the authenticated customer's first name if not provided.
 - **Status Lifecycle**: Supports `approved` (default), `pending`, and `rejected` statuses.
+- **Automatic Product Rating Sync**: Automatically aggregates approved reviews into `metadata.rating` and `metadata.reviews_count` on the core `Product` via background event subscribers.
 - **Module Links**: Automatically linked to Medusa's core `Product` and `Customer` modules via remote links.
 - **Storefront & Admin API**: Exposes endpoints for customer review submission, public review retrieval, and administrative moderation.
 
@@ -124,6 +125,7 @@ npx medusa db:migrate
   "count": 1,
   "limit": 20,
   "offset": 0
+```
 
 #### 3. Get Pending Reviews
 - **Method**: `GET`
@@ -175,6 +177,27 @@ npx medusa db:migrate
   "status": "rejected" // or "approved" / "pending"
 }
 ```
+
+---
+
+## Automatic Product Rating Synchronization
+
+The plugin automatically recalculates and synchronizes rating metrics to the core Medusa `Product` whenever reviews are added or modified:
+
+1. **Lifecycle Events**:
+   - `review.created` is emitted whenever a review is submitted via `createReviewWorkflow`.
+   - `review.updated` is emitted whenever a review is modified or moderated via `updateReviewWorkflow`.
+   - Both events transmit the target `product_id`.
+
+2. **Background Subscriber (`src/subscribers/sync-product-ratings.ts`)**:
+   - Listens to `review.created` and `review.updated`.
+   - Uses Medusa's `query.graph()` to retrieve all reviews for the product having `status: "approved"`.
+   - Computes:
+     - `metadata.rating`: Arithmetic average of approved ratings rounded to 1 decimal place (e.g. `4.8`). `0` if no approved reviews exist.
+     - `metadata.reviews_count`: Total count of approved reviews.
+   - Updates the core product using `@medusajs/medusa/core-flows`'s `updateProductsWorkflow`, preserving any existing product metadata.
+
+This eliminates the need for expensive joins on product listing pages: you can display product ratings directly from `product.metadata.rating` and `product.metadata.reviews_count`.
 
 ---
 
