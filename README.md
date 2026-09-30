@@ -124,6 +124,30 @@ npx medusa db:migrate
   "count": 1,
   "limit": 20,
   "offset": 0
+
+#### 3. Get Pending Reviews
+- **Method**: `GET`
+- **Path**: `/store/reviews/pending`
+- **Authentication**: Customer session / Bearer token
+- **Description**: Returns all products purchased by the customer (excluding canceled orders) that have not yet been reviewed by them. Ideal for customer account "Pending Reviews" tabs.
+- **Response**:
+```json
+{
+  "products": [
+    {
+      "id": "prod_01J...",
+      "title": "Running Shoes",
+      "handle": "running-shoes",
+      "subtitle": "Comfortable trainers",
+      "description": "...",
+      "thumbnail": "https://...",
+      "collection_id": "pcol_...",
+      "status": "published",
+      "created_at": "2026-09-30T10:00:00.000Z",
+      "updated_at": "2026-09-30T10:00:00.000Z"
+    }
+  ],
+  "count": 1
 }
 ```
 
